@@ -1,0 +1,54 @@
+# Java Rate Limiter
+
+Thread-safe, zero-dependency rate limiter library for Java 25.
+
+## Algorithms
+
+- Token Bucket keeps a per-key bucket of tokens that refills over time. It is a good fit when short bursts are acceptable as long as the long-term rate stays bounded.
+- Sliding Window stores request timestamps per key and evicts expired entries on access. It is a better fit when you need a strict cap inside each rolling time window.
+
+## Usage
+
+```java
+import com.example.ratelimiter.RateLimiter;
+import com.example.ratelimiter.RateLimiterConfig;
+import com.example.ratelimiter.TokenBucketRateLimiter;
+
+import java.time.Duration;
+
+RateLimiter limiter =
+        new TokenBucketRateLimiter(new RateLimiterConfig(10, Duration.ofSeconds(1)));
+
+if (limiter.tryAcquire("user-123")) {
+    // allow request
+} else {
+    // reject request
+}
+```
+
+## Thread Safety
+
+Both implementations keep per-key state in a `ConcurrentHashMap` and guard each key with its own `ReentrantLock`. That avoids a global lock, so unrelated callers do not block each other.
+
+## Trade-offs
+
+| Aspect | Token Bucket | Sliding Window |
+| --- | --- | --- |
+| Memory | O(1) per key | O(n) per key within the current window |
+| Precision | Approximate, burst-friendly | Exact count inside the rolling window |
+| Best fit | API throttling, smoothing traffic spikes | Strict quotas, billing, or hard caps |
+
+## Tests
+
+Run the full test suite with:
+
+```bash
+mvn test
+```
+
+The tests cover:
+
+- permit exhaustion and refill behavior
+- separate state per caller key
+- timestamp eviction for sliding windows
+- concurrent access with shared and independent keys
