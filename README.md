@@ -68,3 +68,19 @@ java -cp target/classes com.example.ratelimiter.RateLimiterComparisonDemo
 ```
 
 It drives both implementations with the same bursty traffic pattern and prints a side-by-side table with remaining permits and `retryAfter` hints. The interesting part is that token bucket starts allowing requests again before the full second passes, while sliding window keeps rejecting until older timestamps actually expire.
+
+## Benchmark
+
+Run the simple benchmark harness with:
+
+```bash
+mvn -q -DskipTests package
+java -cp target/classes com.example.ratelimiter.RateLimiterBenchmark
+```
+
+It compares the implementations under two patterns:
+
+- one hot key with heavy contention and fast saturation
+- 256 striped keys with much lower lock contention
+
+The output is useful for discussing how per-key locking behaves and why sliding window pays a higher bookkeeping cost than token bucket. It is intentionally not JMH-based, so treat it as an engineering comparison tool rather than a precise microbenchmark.
