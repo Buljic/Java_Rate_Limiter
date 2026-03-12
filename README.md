@@ -35,6 +35,21 @@ Both implementations keep per-key state in a `ConcurrentHashMap` and guard each 
 
 `retryAfter(key)` returns a best-effort wait duration for the next permit. That is useful for `429 Too Many Requests` responses and also makes the difference between token bucket and sliding window visible in the demo.
 
+## Metrics Wrapper
+
+Wrap any limiter with `InstrumentedRateLimiter` to collect counters without changing the algorithm implementation:
+
+```java
+RateLimiter rawLimiter =
+        new TokenBucketRateLimiter(new RateLimiterConfig(10, Duration.ofSeconds(1)));
+InstrumentedRateLimiter limiter = new InstrumentedRateLimiter(rawLimiter);
+
+limiter.tryAcquire("user-123");
+RateLimiterMetricsSnapshot snapshot = limiter.globalMetrics();
+```
+
+The snapshot includes total requests, allowed requests, rejected requests, and average observed `retryAfter` for rejected attempts.
+
 ## Trade-offs
 
 | Aspect | Token Bucket | Sliding Window |
@@ -67,7 +82,7 @@ mvn -q -DskipTests package
 java -cp target/classes com.example.ratelimiter.RateLimiterComparisonDemo
 ```
 
-It drives both implementations with the same bursty traffic pattern and prints a side-by-side table with remaining permits and `retryAfter` hints. The interesting part is that token bucket starts allowing requests again before the full second passes, while sliding window keeps rejecting until older timestamps actually expire.
+It drives both implementations with the same bursty traffic pattern and prints a side-by-side table with remaining permits and `retryAfter` hints. At the end it also prints collected metrics for both implementations. The interesting part is that token bucket starts allowing requests again before the full second passes, while sliding window keeps rejecting until older timestamps actually expire.
 
 ## Benchmark
 

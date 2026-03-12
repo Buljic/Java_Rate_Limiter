@@ -7,10 +7,13 @@ public final class RateLimiterComparisonDemo {
     private RateLimiterComparisonDemo() {}
 
     public static void main(String[] args) throws InterruptedException {
-        RateLimiter tokenBucket =
-                new TokenBucketRateLimiter(new RateLimiterConfig(5, Duration.ofSeconds(1)));
-        RateLimiter slidingWindow =
-                new SlidingWindowRateLimiter(new RateLimiterConfig(5, Duration.ofSeconds(1)));
+        InstrumentedRateLimiter tokenBucket =
+                new InstrumentedRateLimiter(
+                        new TokenBucketRateLimiter(new RateLimiterConfig(5, Duration.ofSeconds(1))));
+        InstrumentedRateLimiter slidingWindow =
+                new InstrumentedRateLimiter(
+                        new SlidingWindowRateLimiter(
+                                new RateLimiterConfig(5, Duration.ofSeconds(1))));
 
         String key = "demo-user";
         long startNanos = System.nanoTime();
@@ -59,6 +62,9 @@ public final class RateLimiterComparisonDemo {
         System.out.println("Notice how token bucket recovers gradually between bursts,");
         System.out.println("while sliding window stays strict until old requests leave the window.");
         System.out.println("The retry column makes the next-allowed moment explicit.");
+        System.out.println();
+        printMetrics("TokenBucket", tokenBucket.globalMetrics());
+        printMetrics("SlidingWindow", slidingWindow.globalMetrics());
     }
 
     private static String decision(boolean allowed) {
@@ -67,5 +73,14 @@ public final class RateLimiterComparisonDemo {
 
     private static String retryLabel(Duration retryAfter) {
         return retryAfter.isZero() ? "now" : retryAfter.toMillis() + "ms";
+    }
+
+    private static void printMetrics(String name, RateLimiterMetricsSnapshot snapshot) {
+        System.out.printf(
+                "%s metrics: allowed=%d rejected=%d avgRejectedRetry=%s%n",
+                name,
+                snapshot.allowedRequests(),
+                snapshot.rejectedRequests(),
+                retryLabel(snapshot.averageRejectedRetryAfter()));
     }
 }
