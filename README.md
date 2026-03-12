@@ -52,3 +52,14 @@ The tests cover:
 - separate state per caller key
 - timestamp eviction for sliding windows
 - concurrent access with shared and independent keys
+
+## Demo
+
+Run the comparison demo with:
+
+```bash
+mvn -q -DskipTests package
+java -cp target/classes com.example.ratelimiter.RateLimiterComparisonDemo
+```
+
+It drives both implementations with the same bursty traffic pattern and prints a side-by-side table. The interesting part is that token bucket starts allowing requests again before the full second passes, while sliding window keeps rejecting until older timestamps actually expire.
