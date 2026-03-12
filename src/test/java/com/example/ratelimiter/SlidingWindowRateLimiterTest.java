@@ -89,6 +89,24 @@ class SlidingWindowRateLimiterTest {
         assertTrue(limiter.tryAcquire("user-123"));
     }
 
+    @Test
+    void retryAfterMatchesWindowExpiry() throws InterruptedException {
+        SlidingWindowRateLimiter limiter =
+                new SlidingWindowRateLimiter(new RateLimiterConfig(3, Duration.ofMillis(300)));
+
+        assertTrue(limiter.tryAcquire("user-123"));
+        assertTrue(limiter.tryAcquire("user-123"));
+        assertTrue(limiter.tryAcquire("user-123"));
+
+        Duration retryAfter = limiter.retryAfter("user-123");
+        assertTrue(retryAfter.toNanos() > 0);
+        assertTrue(retryAfter.compareTo(Duration.ofMillis(300)) <= 0);
+
+        Thread.sleep(320);
+
+        assertEquals(Duration.ZERO, limiter.retryAfter("user-123"));
+    }
+
     private int timestampCount(SlidingWindowRateLimiter limiter, String key)
             throws ReflectiveOperationException {
         Field windowsField = SlidingWindowRateLimiter.class.getDeclaredField("windows");

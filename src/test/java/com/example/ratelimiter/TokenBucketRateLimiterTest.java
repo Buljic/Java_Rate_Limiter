@@ -75,4 +75,21 @@ class TokenBucketRateLimiterTest {
 
         assertEquals(5L, limiter.remainingPermits("user-123"));
     }
+
+    @Test
+    void retryAfterReflectsPartialRecovery() throws InterruptedException {
+        TokenBucketRateLimiter limiter =
+                new TokenBucketRateLimiter(new RateLimiterConfig(2, Duration.ofMillis(200)));
+
+        assertTrue(limiter.tryAcquire("user-123"));
+        assertTrue(limiter.tryAcquire("user-123"));
+
+        Duration retryAfter = limiter.retryAfter("user-123");
+        assertTrue(retryAfter.toNanos() > 0);
+        assertTrue(retryAfter.compareTo(Duration.ofMillis(100)) <= 0);
+
+        Thread.sleep(120);
+
+        assertEquals(Duration.ZERO, limiter.retryAfter("user-123"));
+    }
 }

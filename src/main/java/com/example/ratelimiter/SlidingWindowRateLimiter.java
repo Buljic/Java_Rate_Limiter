@@ -1,5 +1,6 @@
 package com.example.ratelimiter;
 
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
@@ -42,6 +43,25 @@ public final class SlidingWindowRateLimiter implements RateLimiter {
         try {
             evictExpired(window, System.nanoTime());
             return maxPermits - window.timestamps.size();
+        } finally {
+            window.lock.unlock();
+        }
+    }
+
+    @Override
+    public Duration retryAfter(String key) {
+        Window window = windowFor(key);
+        window.lock.lock();
+        try {
+            long nowNanos = System.nanoTime();
+            evictExpired(window, nowNanos);
+            if (window.timestamps.size() < maxPermits) {
+                return Duration.ZERO;
+            }
+
+            long oldestTimestamp = window.timestamps.peekFirst();
+            long nanosUntilPermit = Math.max(0L, windowNanos - (nowNanos - oldestTimestamp));
+            return Duration.ofNanos(nanosUntilPermit);
         } finally {
             window.lock.unlock();
         }

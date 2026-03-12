@@ -1,5 +1,7 @@
 package com.example.ratelimiter;
 
+import java.time.Duration;
+
 public interface RateLimiter {
 
     /**
@@ -12,4 +14,10 @@ public interface RateLimiter {
      * Returns how many permits are remaining for the given key.
      */
     long remainingPermits(String key);
+
+    /**
+     * Returns how long the caller should wait before the next permit is likely available.
+     * Duration.ZERO means a permit is available now.
+     */
+    Duration retryAfter(String key);
 }

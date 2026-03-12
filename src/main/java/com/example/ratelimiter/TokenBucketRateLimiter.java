@@ -1,5 +1,6 @@
 package com.example.ratelimiter;
 
+import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -39,6 +40,24 @@ public final class TokenBucketRateLimiter implements RateLimiter {
         try {
             refill(bucket, System.nanoTime());
             return (long) bucket.tokens;
+        } finally {
+            bucket.lock.unlock();
+        }
+    }
+
+    @Override
+    public Duration retryAfter(String key) {
+        Bucket bucket = bucketFor(key);
+        bucket.lock.lock();
+        try {
+            refill(bucket, System.nanoTime());
+            if (bucket.tokens >= 1.0d) {
+                return Duration.ZERO;
+            }
+
+            long nanosUntilNextPermit =
+                    (long) Math.ceil((1.0d - bucket.tokens) / refillRatePerNano);
+            return Duration.ofNanos(Math.max(0L, nanosUntilNextPermit));
         } finally {
             bucket.lock.unlock();
         }

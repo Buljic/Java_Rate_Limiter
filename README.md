@@ -22,13 +22,18 @@ RateLimiter limiter =
 if (limiter.tryAcquire("user-123")) {
     // allow request
 } else {
-    // reject request
+    Duration retryAfter = limiter.retryAfter("user-123");
+    // reject request, for example send Retry-After based on retryAfter
 }
 ```
 
 ## Thread Safety
 
 Both implementations keep per-key state in a `ConcurrentHashMap` and guard each key with its own `ReentrantLock`. That avoids a global lock, so unrelated callers do not block each other.
+
+## Retry Hints
+
+`retryAfter(key)` returns a best-effort wait duration for the next permit. That is useful for `429 Too Many Requests` responses and also makes the difference between token bucket and sliding window visible in the demo.
 
 ## Trade-offs
 
@@ -62,4 +67,4 @@ mvn -q -DskipTests package
 java -cp target/classes com.example.ratelimiter.RateLimiterComparisonDemo
 ```
 
-It drives both implementations with the same bursty traffic pattern and prints a side-by-side table. The interesting part is that token bucket starts allowing requests again before the full second passes, while sliding window keeps rejecting until older timestamps actually expire.
+It drives both implementations with the same bursty traffic pattern and prints a side-by-side table with remaining permits and `retryAfter` hints. The interesting part is that token bucket starts allowing requests again before the full second passes, while sliding window keeps rejecting until older timestamps actually expire.
